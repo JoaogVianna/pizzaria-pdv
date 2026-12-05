@@ -1,5 +1,6 @@
 package com.pizzaria.pdv.pedido;
 
+import com.pizzaria.pdv.pizza.RegraDeNegocioException;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -36,9 +37,6 @@ public class Pedido {
     @Column(name = "criado_em")
     private LocalDateTime criadoEm = LocalDateTime.now();
 
-    // mappedBy = "pedido": quem guarda a chave (pedido_id) é o ItemPedido.
-    // cascade ALL: salvar o pedido salva os itens junto.
-    // orphanRemoval: tirar um item da lista apaga ele do banco.
     @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ItemPedido> itens = new ArrayList<>();
 
@@ -50,12 +48,31 @@ public class Pedido {
         this.observacao = observacao;
     }
 
-    // Único jeito de colocar item no pedido: mantém os dois lados da relação
-    // e o total sempre coerentes.
     public void adicionarItem(ItemPedido item) {
         item.vincularA(this);
         itens.add(item);
         total = total.add(item.getSubtotal());
+    }
+
+    // Único jeito de mudar o status: só aceita transições válidas.
+    public void mudarStatus(StatusPedido novo) {
+        if (!transicaoPermitida(novo)) {
+            throw new RegraDeNegocioException(
+                    "Transição inválida para pedido " + tipo + ": " + status + " -> " + novo);
+        }
+        this.status = novo;
+    }
+
+    private boolean transicaoPermitida(StatusPedido novo) {
+        return switch (status) {
+            case ABERTO -> novo == StatusPedido.EM_PREPARO || novo == StatusPedido.CANCELADO;
+            case EM_PREPARO -> novo == StatusPedido.PRONTO || novo == StatusPedido.CANCELADO;
+            case PRONTO -> tipo == TipoPedido.DELIVERY
+                    ? novo == StatusPedido.SAIU_PARA_ENTREGA
+                    : novo == StatusPedido.ENTREGUE;
+            case SAIU_PARA_ENTREGA -> novo == StatusPedido.ENTREGUE;
+            case ENTREGUE, CANCELADO -> false;
+        };
     }
 
     public Long getId() {
