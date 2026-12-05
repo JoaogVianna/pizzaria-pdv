@@ -1,5 +1,6 @@
 package com.pizzaria.pdv.pagamento;
 
+import com.pizzaria.pdv.caixa.Caixa;
 import com.pizzaria.pdv.pedido.Pedido;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -26,6 +27,11 @@ public class Pagamento {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "pedido_id")
     private Pedido pedido;
+
+    // Em qual caixa o dinheiro entrou. Fica vazio nos pagamentos antigos (de teste).
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "caixa_id")
+    private Caixa caixa;
 
     @Enumerated(EnumType.STRING)
     private FormaPagamento forma;
@@ -54,12 +60,20 @@ public class Pagamento {
         this.troco = troco;
     }
 
+    public void vincularAoCaixa(Caixa caixa) {
+        this.caixa = caixa;
+    }
+
     public Long getId() {
         return id;
     }
 
     public Pedido getPedido() {
         return pedido;
+    }
+
+    public Caixa getCaixa() {
+        return caixa;
     }
 
     public FormaPagamento getForma() {

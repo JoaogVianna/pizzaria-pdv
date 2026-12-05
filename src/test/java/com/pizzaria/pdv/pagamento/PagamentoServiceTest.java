@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import com.pizzaria.pdv.caixa.Caixa;
+import com.pizzaria.pdv.caixa.CaixaRepository;
+import com.pizzaria.pdv.caixa.StatusCaixa;
 import com.pizzaria.pdv.pedido.Pedido;
 import com.pizzaria.pdv.pedido.PedidoRepository;
 import com.pizzaria.pdv.pedido.StatusPedido;
@@ -29,6 +32,7 @@ class PagamentoServiceTest {
 
     @Mock PedidoRepository pedidos;
     @Mock PagamentoRepository pagamentos;
+    @Mock CaixaRepository caixas;
 
     PagamentoService service;
     Pedido pedido;
@@ -37,13 +41,15 @@ class PagamentoServiceTest {
 
     @BeforeEach
     void preparar() {
-        service = new PagamentoService(pedidos, pagamentos);
+        service = new PagamentoService(pedidos, pagamentos, caixas);
 
         pedido = new Pedido(TipoPedido.BALCAO, null);
         ReflectionTestUtils.setField(pedido, "id", 1L);
         ReflectionTestUtils.setField(pedido, "total", new BigDecimal("200.00"));
 
         when(pedidos.findById(1L)).thenReturn(Optional.of(pedido));
+        when(caixas.findByStatus(StatusCaixa.ABERTO))
+                .thenReturn(Optional.of(new Caixa("Teste", BigDecimal.ZERO)));
         when(pagamentos.findByPedidoIdOrderByPagoEmAsc(1L)).thenAnswer(i -> List.copyOf(salvos));
         when(pagamentos.save(any(Pagamento.class))).thenAnswer(i -> {
             Pagamento p = i.getArgument(0);
@@ -81,6 +87,24 @@ class PagamentoServiceTest {
         assertThat(r.saldo()).isEqualByComparingTo("0.00");
         assertThat(r.quitado()).isTrue();
         assertThat(r.pagamentos()).hasSize(2);
+    }
+
+    @Test
+    void pagamentoFicaVinculadoAoCaixaAberto() {
+        service.pagar(1L, new PagarRequest(FormaPagamento.PIX, new BigDecimal("10.00"), null));
+
+        assertThat(salvos.get(0).getCaixa()).isNotNull();
+        assertThat(salvos.get(0).getCaixa().getOperador()).isEqualTo("Teste");
+    }
+
+    @Test
+    void rejeitaPagamentoSemCaixaAberto() {
+        when(caixas.findByStatus(StatusCaixa.ABERTO)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.pagar(1L, new PagarRequest(
+                FormaPagamento.PIX, new BigDecimal("10.00"), null)))
+                .isInstanceOf(RegraDeNegocioException.class)
+                .hasMessageContaining("caixa aberto");
     }
 
     @Test

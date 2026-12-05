@@ -1,5 +1,8 @@
 package com.pizzaria.pdv.pagamento;
 
+import com.pizzaria.pdv.caixa.Caixa;
+import com.pizzaria.pdv.caixa.CaixaRepository;
+import com.pizzaria.pdv.caixa.StatusCaixa;
 import com.pizzaria.pdv.pedido.Pedido;
 import com.pizzaria.pdv.pedido.PedidoRepository;
 import com.pizzaria.pdv.pedido.StatusPedido;
@@ -16,10 +19,13 @@ public class PagamentoService {
 
     private final PedidoRepository pedidos;
     private final PagamentoRepository pagamentos;
+    private final CaixaRepository caixas;
 
-    public PagamentoService(PedidoRepository pedidos, PagamentoRepository pagamentos) {
+    public PagamentoService(PedidoRepository pedidos, PagamentoRepository pagamentos,
+                            CaixaRepository caixas) {
         this.pedidos = pedidos;
         this.pagamentos = pagamentos;
+        this.caixas = caixas;
     }
 
     @Transactional
@@ -29,6 +35,10 @@ public class PagamentoService {
         if (pedido.getStatus() == StatusPedido.CANCELADO) {
             throw new RegraDeNegocioException("Pedido cancelado não aceita pagamento");
         }
+
+        Caixa caixa = caixas.findByStatus(StatusCaixa.ABERTO)
+                .orElseThrow(() -> new RegraDeNegocioException(
+                        "Não há caixa aberto: abra o caixa antes de receber pagamentos"));
 
         BigDecimal saldo = pedido.getTotal().subtract(totalPago(pedidoId));
         if (saldo.signum() <= 0) {
@@ -54,7 +64,9 @@ public class PagamentoService {
             throw new RegraDeNegocioException("valorRecebido só vale para pagamento em dinheiro");
         }
 
-        pagamentos.save(new Pagamento(pedido, req.forma(), req.valor(), recebido, troco));
+        Pagamento pagamento = new Pagamento(pedido, req.forma(), req.valor(), recebido, troco);
+        pagamento.vincularAoCaixa(caixa);
+        pagamentos.save(pagamento);
         return resumo(pedido);
     }
 
