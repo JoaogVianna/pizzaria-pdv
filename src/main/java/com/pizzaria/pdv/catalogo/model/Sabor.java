@@ -62,4 +62,12 @@ public class Sabor {
     public Set<Ingrediente> getIngredientes() {
         return ingredientes;
     }
+
+    // Troca nome, categoria e a lista inteira de ingredientes
+    public void atualizar(String nome, CategoriaSabor categoria, Set<Ingrediente> novosIngredientes) {
+        this.nome = nome;
+        this.categoria = categoria;
+        this.ingredientes.clear();
+        this.ingredientes.addAll(novosIngredientes);
+    }
 }
