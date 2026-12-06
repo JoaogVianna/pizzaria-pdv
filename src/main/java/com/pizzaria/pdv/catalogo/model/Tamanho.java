@@ -64,4 +64,12 @@ public class Tamanho {
     public BigDecimal getPrecoBaseMontagem() {
         return precoBaseMontagem;
     }
+
+    // Único jeito de mudar um tamanho existente
+    public void atualizar(String nome, int fatias, int maxSabores, BigDecimal precoBaseMontagem) {
+        this.nome = nome;
+        this.fatias = fatias;
+        this.maxSabores = maxSabores;
+        this.precoBaseMontagem = precoBaseMontagem;
+    }
 }
