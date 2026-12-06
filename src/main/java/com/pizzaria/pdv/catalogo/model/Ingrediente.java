@@ -29,6 +29,11 @@ public class Ingrediente {
         this.precoExtra = precoExtra;
     }
 
+    public void atualizar(String nome, BigDecimal precoExtra) {
+        this.nome = nome;
+        this.precoExtra = precoExtra;
+    }
+
     public Long getId() {
         return id;
     }

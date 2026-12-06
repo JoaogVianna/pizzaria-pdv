@@ -29,6 +29,12 @@ public class Borda {
         this.precoAdicional = precoAdicional;
     }
 
+    // Único jeito de mudar uma borda existente (a entidade não tem setters)
+    public void atualizar(String nome, BigDecimal precoAdicional) {
+        this.nome = nome;
+        this.precoAdicional = precoAdicional;
+    }
+
     public Long getId() {
         return id;
     }
