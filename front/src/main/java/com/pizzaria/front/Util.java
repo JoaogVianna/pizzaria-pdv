@@ -1,8 +1,13 @@
 package com.pizzaria.front;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import java.math.BigDecimal;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import javafx.application.Platform;
 
 public final class Util {
 
@@ -27,5 +32,18 @@ public final class Util {
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("Valor inválido: digite só números, ex.: 100 ou 100,50");
         }
+    }
+
+    // Roda a chamada fora da thread da interface; o resultado (ou o erro) volta pra ela
+    public static void executar(Supplier<JsonNode> chamada,
+                                Consumer<JsonNode> aoConcluir,
+                                Consumer<String> aoFalhar) {
+        CompletableFuture
+                .supplyAsync(chamada)
+                .thenAccept(resposta -> Platform.runLater(() -> aoConcluir.accept(resposta)))
+                .exceptionally(erro -> {
+                    Platform.runLater(() -> aoFalhar.accept(textoDoErro(erro)));
+                    return null;
+                });
     }
 }
