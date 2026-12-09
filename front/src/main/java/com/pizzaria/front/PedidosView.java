@@ -28,6 +28,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 public class PedidosView {
+    private final Button botaoPix = new Button("Gerar Pix (QR code)");
 
     // Uma linha da lista: guarda o JSON do pedido inteiro e o texto que aparece
     private record Linha(long id, String texto, JsonNode json) {
@@ -107,7 +108,7 @@ public class PedidosView {
         VBox direita = new VBox(8,
                 cabecalho,
                 detalhes,
-                new HBox(8, comboNovoStatus, botaoStatus, botaoWhats),
+                new HBox(8, comboNovoStatus, botaoStatus, botaoWhats, botaoPix),
                 new Separator(),
                 titulo("Pagamento"),
                 resumoPagamento,
@@ -132,6 +133,13 @@ public class PedidosView {
         botaoStatus.setOnAction(e -> mudarStatus());
         botaoWhats.getStyleClass().add("whats");
         botaoWhats.setOnAction(e -> avisarWhatsApp());
+        botaoPix.setOnAction(e -> {
+            try {
+                PixDialog.mostrar(Util.lerValor(campoValor.getText()));
+            } catch (IllegalArgumentException ex) {
+                new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.WARNING, ex.getMessage()).showAndWait();
+            }
+        });
         botaoPagar.setOnAction(e -> pagar());
     }
 
@@ -363,6 +371,7 @@ public class PedidosView {
         comboNovoStatus.setDisable(!ligado);
         botaoStatus.setDisable(!ligado);
         botaoWhats.setDisable(!ligado);
+        botaoPix.setDisable(!ligado);
         comboForma.setDisable(!ligado);
         campoValor.setDisable(!ligado);
         campoRecebido.setDisable(!ligado || !"DINHEIRO".equals(comboForma.getValue()));

@@ -42,7 +42,7 @@ public class CaixaView {
     private final TextField campoValorInicial = new TextField("100,00");
     private final Button botaoAbrir = new Button("Abrir caixa");
 
-    // painel mostrado quando HÁ caixa aberto
+    
     private final HBox painelAberto = new HBox(24);
     private final Label resumo = new Label();
     private final ListView<String> movimentacoes = new ListView<>();
