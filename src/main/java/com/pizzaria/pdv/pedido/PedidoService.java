@@ -46,6 +46,7 @@ public class PedidoService {
     @Transactional
     public PedidoResponse criar(CriarPedidoRequest req) {
         Pedido pedido = new Pedido(req.tipo(), req.observacao());
+        pedido.definirCliente(req.clienteNome(), req.clienteTelefone(), req.endereco());
         for (ItemPedidoRequest item : req.itens()) {
             pedido.adicionarItem(montarItem(item));
         }

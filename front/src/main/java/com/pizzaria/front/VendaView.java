@@ -353,6 +353,14 @@ public class VendaView {
         corpo.put("tipo", comboTipo.getValue());
         corpo.put("itens", itens);
 
+        if ("DELIVERY".equals(comboTipo.getValue())) {
+            java.util.Optional<Map<String, Object>> entrega = EntregaDialog.pedir();
+            if (entrega.isEmpty()) {
+                return;
+            }
+            corpo.putAll(entrega.get());
+        }
+
         botaoFinalizar.setDisable(true);
         mensagem.setText("Enviando pedido...");
         CompletableFuture

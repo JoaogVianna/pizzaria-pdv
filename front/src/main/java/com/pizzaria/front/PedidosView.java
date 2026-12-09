@@ -199,6 +199,27 @@ public class PedidosView {
 
     private String textoDosItens(JsonNode pedido) {
         StringBuilder texto = new StringBuilder();
+        if (pedido.hasNonNull("clienteNome")) {
+            texto.append("Cliente: ").append(pedido.get("clienteNome").asText());
+            if (pedido.hasNonNull("clienteTelefone")) {
+                texto.append(" - ").append(pedido.get("clienteTelefone").asText());
+            }
+            texto.append('\n');
+        }
+        JsonNode end = pedido.get("endereco");
+        if (end != null && !end.isNull()) {
+            texto.append("Entrega: ").append(end.path("logradouro").asText())
+                    .append(", ").append(end.path("numero").asText());
+            if (end.hasNonNull("complemento")) {
+                texto.append(" (").append(end.get("complemento").asText()).append(")");
+            }
+            texto.append(" - ").append(end.path("bairro").asText()).append(", ")
+                    .append(end.path("cidade").asText()).append("/").append(end.path("uf").asText());
+            if (end.hasNonNull("cep")) {
+                texto.append(" - CEP ").append(end.get("cep").asText());
+            }
+            texto.append("\n\n");
+        }
         for (JsonNode item : pedido.get("itens")) {
             List<String> nomes = new ArrayList<>();
             for (JsonNode sabor : item.get("sabores")) {
@@ -316,6 +337,14 @@ public class PedidosView {
     // ---------- WhatsApp ----------
 
     private void avisarWhatsApp() {
+        Linha escolhida = lista.getSelectionModel().getSelectedItem();
+        if (escolhida != null && escolhida.json().hasNonNull("clienteTelefone")) {
+            String numero = "55" + escolhida.json().get("clienteTelefone").asText();
+            String texto = java.net.URLEncoder.encode(mensagemDoPedido(escolhida.json()),
+                    java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+            hostServices.showDocument("https://wa.me/" + numero + "?text=" + texto);
+            return;
+        }
         Linha linha = lista.getSelectionModel().getSelectedItem();
         if (linha == null) {
             return;

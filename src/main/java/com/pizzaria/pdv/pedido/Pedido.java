@@ -3,6 +3,7 @@ package com.pizzaria.pdv.pedido;
 import com.pizzaria.pdv.pizza.RegraDeNegocioException;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -37,6 +38,15 @@ public class Pedido {
     @Column(name = "criado_em")
     private LocalDateTime criadoEm = LocalDateTime.now();
 
+    @Column(name = "cliente_nome")
+    private String clienteNome;
+
+    @Column(name = "cliente_telefone")
+    private String clienteTelefone;
+
+    @Embedded
+    private Endereco endereco;
+
     @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ItemPedido> itens = new ArrayList<>();
 
@@ -52,6 +62,47 @@ public class Pedido {
         item.vincularA(this);
         itens.add(item);
         total = total.add(item.getSubtotal());
+    }
+
+    // Regra do delivery: sem nome, telefone e endereço completo, não cria o pedido.
+    // Em BALCAO/MESA o cliente é opcional e o endereço é ignorado.
+    public void definirCliente(String nome, String telefone, Endereco endereco) {
+        String nomeLimpo = nome == null || nome.isBlank() ? null : nome.trim();
+        String tel = normalizarTelefone(telefone);
+        boolean informouTelefone = telefone != null && !telefone.isBlank();
+
+        if (tipo == TipoPedido.DELIVERY) {
+            if (nomeLimpo == null) {
+                throw new RegraDeNegocioException("Delivery precisa do nome do cliente");
+            }
+            if (tel == null) {
+                throw new RegraDeNegocioException("Delivery precisa de um telefone válido (DDD + número)");
+            }
+            if (endereco == null || !endereco.completo()) {
+                throw new RegraDeNegocioException(
+                        "Delivery precisa do endereço completo: rua, número, bairro, cidade e UF");
+            }
+            this.endereco = endereco.normalizado();
+        } else {
+            if (informouTelefone && tel == null) {
+                throw new RegraDeNegocioException("Telefone inválido (use DDD + número)");
+            }
+            this.endereco = null;
+        }
+        this.clienteNome = nomeLimpo;
+        this.clienteTelefone = tel;
+    }
+
+    // Guarda só números, com DDD, sem o 55. Devolve null se não tiver 10 ou 11 dígitos.
+    private static String normalizarTelefone(String telefone) {
+        if (telefone == null) {
+            return null;
+        }
+        String digitos = telefone.replaceAll("\\D", "");
+        if (digitos.startsWith("55") && digitos.length() >= 12) {
+            digitos = digitos.substring(2);
+        }
+        return digitos.length() == 10 || digitos.length() == 11 ? digitos : null;
     }
 
     // Único jeito de mudar o status: só aceita transições válidas.
@@ -97,6 +148,18 @@ public class Pedido {
 
     public LocalDateTime getCriadoEm() {
         return criadoEm;
+    }
+
+    public String getClienteNome() {
+        return clienteNome;
+    }
+
+    public String getClienteTelefone() {
+        return clienteTelefone;
+    }
+
+    public Endereco getEndereco() {
+        return endereco;
     }
 
     public List<ItemPedido> getItens() {
