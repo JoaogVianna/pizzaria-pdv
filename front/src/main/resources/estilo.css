@@ -100,3 +100,11 @@
 .separator .line {
     -fx-border-color: #e2dcd3;
 }
+
+.whats {
+    -fx-background-color: #1f9d55;
+}
+
+.whats:hover {
+    -fx-background-color: #25b866;
+}

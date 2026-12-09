@@ -5,10 +5,14 @@ import static com.pizzaria.front.Util.dinheiro;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.pizzaria.front.api.ApiClient;
 import java.math.BigDecimal;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import javafx.application.HostServices;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -17,6 +21,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.Separator;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TextInputDialog;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -36,7 +41,10 @@ public class PedidosView {
             "ABERTO", "EM_PREPARO", "PRONTO", "SAIU_PARA_ENTREGA", "ENTREGUE", "CANCELADO");
 
     private final ApiClient api;
+    private final HostServices hostServices;
     private final BorderPane raiz = new BorderPane();
+    // telefone digitado por pedido, só pra não digitar de novo
+    private final Map<Long, String> telefones = new HashMap<>();
 
     private final ComboBox<String> filtroStatus = new ComboBox<>();
     private final Button botaoAtualizar = new Button("Atualizar");
@@ -46,6 +54,7 @@ public class PedidosView {
     private final Label detalhes = new Label();
     private final ComboBox<String> comboNovoStatus = new ComboBox<>();
     private final Button botaoStatus = new Button("Mudar status");
+    private final Button botaoWhats = new Button("Avisar no WhatsApp");
 
     private final Label resumoPagamento = new Label();
     private final ComboBox<String> comboForma = new ComboBox<>();
@@ -57,8 +66,9 @@ public class PedidosView {
     // id do pedido escolhido na lista (null = nenhum)
     private Long pedidoSelecionado;
 
-    public PedidosView(ApiClient api) {
+    public PedidosView(ApiClient api, HostServices hostServices) {
         this.api = api;
+        this.hostServices = hostServices;
         montarTela();
         registrarEventos();
         habilitarPainel(false);
@@ -97,7 +107,7 @@ public class PedidosView {
         VBox direita = new VBox(8,
                 cabecalho,
                 detalhes,
-                new HBox(8, comboNovoStatus, botaoStatus),
+                new HBox(8, comboNovoStatus, botaoStatus, botaoWhats),
                 new Separator(),
                 titulo("Pagamento"),
                 resumoPagamento,
@@ -120,6 +130,8 @@ public class PedidosView {
             campoRecebido.clear();
         });
         botaoStatus.setOnAction(e -> mudarStatus());
+        botaoWhats.getStyleClass().add("whats");
+        botaoWhats.setOnAction(e -> avisarWhatsApp());
         botaoPagar.setOnAction(e -> pagar());
     }
 
@@ -293,11 +305,64 @@ public class PedidosView {
         }, this::erro);
     }
 
+    // ---------- WhatsApp ----------
+
+    private void avisarWhatsApp() {
+        Linha linha = lista.getSelectionModel().getSelectedItem();
+        if (linha == null) {
+            return;
+        }
+        TextInputDialog dialogo = new TextInputDialog(telefones.getOrDefault(linha.id(), ""));
+        dialogo.setTitle("Avisar no WhatsApp");
+        dialogo.setHeaderText("Pedido #" + linha.id());
+        dialogo.setContentText("Telefone do cliente (com DDD):");
+        dialogo.showAndWait().ifPresent(texto -> {
+            String numero = normalizarTelefone(texto);
+            if (numero == null) {
+                erro("Telefone inválido: digite o DDD e o número, ex.: 11 91234-5678");
+                return;
+            }
+            telefones.put(linha.id(), texto);
+            String mensagemPronta = URLEncoder.encode(mensagemDoPedido(linha.json()), StandardCharsets.UTF_8)
+                    .replace("+", "%20");
+            hostServices.showDocument("https://wa.me/" + numero + "?text=" + mensagemPronta);
+            info("Abrindo o WhatsApp...");
+        });
+    }
+
+    // Aceita "11 91234-5678" e devolve "5511912345678" (ou null se não parecer um telefone)
+    private static String normalizarTelefone(String texto) {
+        String digitos = texto == null ? "" : texto.replaceAll("\\D", "");
+        if (digitos.length() == 10 || digitos.length() == 11) {
+            digitos = "55" + digitos;
+        }
+        boolean tamanhoCerto = digitos.length() == 12 || digitos.length() == 13;
+        return tamanhoCerto && digitos.startsWith("55") ? digitos : null;
+    }
+
+    private static String mensagemDoPedido(JsonNode pedido) {
+        long id = pedido.get("id").asLong();
+        String tipo = pedido.get("tipo").asText();
+        String total = dinheiro(pedido.get("total").decimalValue());
+        return switch (pedido.get("status").asText()) {
+            case "ABERTO" -> "Olá! Recebemos o seu pedido #" + id + ". Total: " + total + ".";
+            case "EM_PREPARO" -> "Seu pedido #" + id + " já está sendo preparado!";
+            case "PRONTO" -> tipo.equals("DELIVERY")
+                    ? "Seu pedido #" + id + " está pronto e já já sai para entrega!"
+                    : "Seu pedido #" + id + " está pronto para retirada!";
+            case "SAIU_PARA_ENTREGA" -> "Seu pedido #" + id + " saiu para entrega. Já está a caminho!";
+            case "ENTREGUE" -> "Pedido #" + id + " entregue. Obrigado pela preferência!";
+            case "CANCELADO" -> "Seu pedido #" + id + " foi cancelado. Qualquer dúvida, é só responder esta mensagem.";
+            default -> "Informações sobre o seu pedido #" + id + ".";
+        };
+    }
+
     // ---------- utilidades ----------
 
     private void habilitarPainel(boolean ligado) {
         comboNovoStatus.setDisable(!ligado);
         botaoStatus.setDisable(!ligado);
+        botaoWhats.setDisable(!ligado);
         comboForma.setDisable(!ligado);
         campoValor.setDisable(!ligado);
         campoRecebido.setDisable(!ligado || !"DINHEIRO".equals(comboForma.getValue()));

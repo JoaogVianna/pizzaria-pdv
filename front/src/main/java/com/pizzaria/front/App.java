@@ -44,7 +44,7 @@ public class App extends Application {
     @Override
     public void start(Stage stage) {
         VendaView venda = new VendaView(api);
-        PedidosView pedidos = new PedidosView(api);
+        PedidosView pedidos = new PedidosView(api, getHostServices());
         CaixaView caixa = new CaixaView(api);
 
         Tab abaVenda = new Tab("Venda", venda.getNode());
