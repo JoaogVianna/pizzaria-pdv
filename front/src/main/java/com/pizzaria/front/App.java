@@ -6,7 +6,8 @@ import com.pizzaria.front.api.ApiException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
@@ -19,44 +20,129 @@ import javafx.scene.control.TabPane;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.util.Duration;
 
 public class App extends Application {
 
     private final ApiClient api = new ApiClient();
 
-    private final Label status = new Label("Conectando...");
+    // indicadores da faixa de cima
+    private final Label pillApi = new Label("● API: conectando...");
+    private final Label pillCaixa = new Label("Caixa: ...");
+
+    // aba de catálogo
+    private final Label avisoCatalogo = new Label();
     private final ListView<String> listaTamanhos = new ListView<>();
     private final ListView<String> listaSabores = new ListView<>();
 
-    // Tudo que a aba de catálogo precisa, buscado de uma vez
-    private record Dados(List<String> tamanhos, List<String> sabores, String caixa) {
+    private record Dados(List<String> tamanhos, List<String> sabores) {
     }
 
     @Override
     public void start(Stage stage) {
-        Tab abaVenda = new Tab("Venda", new VendaView(api).getNode());
+        VendaView venda = new VendaView(api);
+        PedidosView pedidos = new PedidosView(api);
+        CaixaView caixa = new CaixaView(api);
+
+        Tab abaVenda = new Tab("Venda", venda.getNode());
+        Tab abaPedidos = new Tab("Pedidos", pedidos.getNode());
+        Tab abaCaixa = new Tab("Caixa", caixa.getNode());
         Tab abaCatalogo = new Tab("Catálogo", construirCatalogo());
-        abaVenda.setClosable(false);
-        abaCatalogo.setClosable(false);
+        for (Tab aba : List.of(abaVenda, abaPedidos, abaCaixa, abaCatalogo)) {
+            aba.setClosable(false);
+        }
+
+        TabPane abas = new TabPane(abaVenda, abaPedidos, abaCaixa, abaCatalogo);
+        abas.getSelectionModel().selectedItemProperty().addListener((o, antes, depois) -> {
+            if (depois == abaCaixa) {
+                caixa.recarregar();
+            } else if (depois == abaPedidos) {
+                pedidos.carregar();
+            }
+            atualizarStatus();
+        });
+
+        BorderPane janela = new BorderPane();
+        janela.setTop(montarCabecalho());
+        janela.setCenter(abas);
+
+        Scene cena = new Scene(janela, 1180, 760);
+        cena.getStylesheets().add(getClass().getResource("/estilo.css").toExternalForm());
 
         stage.setTitle("Pizzaria PDV");
-        stage.setScene(new Scene(new TabPane(abaVenda, abaCatalogo), 1100, 700));
+        stage.setMinWidth(1000);
+        stage.setMinHeight(640);
+        stage.setScene(cena);
         stage.show();
 
         carregar();
+        atualizarStatus();
+
+        // Reconfere API e caixa a cada 10 segundos
+        Timeline relogio = new Timeline(new KeyFrame(Duration.seconds(10), e -> atualizarStatus()));
+        relogio.setCycleCount(Timeline.INDEFINITE);
+        relogio.play();
     }
+
+    // ---------- faixa do topo ----------
+
+    private HBox montarCabecalho() {
+        Label marca = new Label("Pizzaria PDV");
+        marca.getStyleClass().add("marca");
+        Region divisor = new Region();
+        divisor.getStyleClass().add("divisor-vertical");
+        pillApi.getStyleClass().addAll("pill", "pill-alerta");
+        pillCaixa.getStyleClass().addAll("pill", "pill-alerta");
+
+        HBox cabecalho = new HBox(16, marca, divisor, pillApi, pillCaixa);
+        cabecalho.getStyleClass().add("cabecalho");
+        return cabecalho;
+    }
+
+    private void atualizarStatus() {
+        Util.executar(this::caixaAtual, caixa -> {
+            pillApi.setText("● API conectada");
+            trocarEstilo(pillApi, "pill-ok");
+            if (caixa == null) {
+                pillCaixa.setText("Caixa FECHADO");
+                trocarEstilo(pillCaixa, "pill-alerta");
+            } else {
+                pillCaixa.setText("Caixa ABERTO - " + caixa.get("operador").asText());
+                trocarEstilo(pillCaixa, "pill-ok");
+            }
+        }, texto -> {
+            pillApi.setText("● API desconectada");
+            trocarEstilo(pillApi, "pill-erro");
+            pillCaixa.setText("Caixa: ?");
+            trocarEstilo(pillCaixa, "pill-alerta");
+        });
+    }
+
+    // 404 quer dizer "não há caixa aberto": devolve null em vez de dar erro
+    private JsonNode caixaAtual() {
+        try {
+            return api.get("/caixa/atual");
+        } catch (ApiException e) {
+            if (e.getStatus() == 404) {
+                return null;
+            }
+            throw e;
+        }
+    }
+
+    private void trocarEstilo(Label label, String estilo) {
+        label.getStyleClass().removeAll("pill-ok", "pill-alerta", "pill-erro");
+        label.getStyleClass().add(estilo);
+    }
+
+    // ---------- aba de catálogo ----------
 
     private BorderPane construirCatalogo() {
         Button atualizar = new Button("Atualizar");
         atualizar.setOnAction(e -> carregar());
-
-        Label titulo = new Label("Pizzaria PDV");
-        titulo.setStyle("-fx-font-size: 20px; -fx-font-weight: bold;");
-
-        HBox topo = new HBox(16, titulo, status);
-        topo.setPadding(new Insets(0, 0, 12, 0));
 
         VBox colunaTamanhos = new VBox(6, new Label("Tamanhos"), listaTamanhos);
         VBox colunaSabores = new VBox(6, new Label("Sabores"), listaSabores);
@@ -66,28 +152,23 @@ public class App extends Application {
         HBox.setHgrow(colunaSabores, Priority.ALWAYS);
         HBox centro = new HBox(12, colunaTamanhos, colunaSabores);
 
-        HBox rodape = new HBox(atualizar);
+        HBox rodape = new HBox(12, atualizar, avisoCatalogo);
         rodape.setPadding(new Insets(12, 0, 0, 0));
 
         BorderPane raiz = new BorderPane();
         raiz.setPadding(new Insets(16));
-        raiz.setTop(topo);
         raiz.setCenter(centro);
         raiz.setBottom(rodape);
         return raiz;
     }
 
-    // REGRA DE OURO do JavaFX: a tela só pode ser mexida pela thread da interface.
-    // Chamada de rede é lenta e trava a janela se rodar nela. Então:
-    // 1) busca os dados em outra thread (supplyAsync)
-    // 2) volta pra thread da interface pra mostrar (Platform.runLater)
     private void carregar() {
-        status.setText("Carregando...");
+        avisoCatalogo.setText("Carregando...");
         CompletableFuture
                 .supplyAsync(this::buscarDados)
                 .thenAccept(dados -> Platform.runLater(() -> mostrar(dados)))
                 .exceptionally(erro -> {
-                    Platform.runLater(() -> status.setText("Erro: " + mensagem(erro)));
+                    Platform.runLater(() -> avisoCatalogo.setText("Erro: " + Util.textoDoErro(erro)));
                     return null;
                 });
     }
@@ -108,34 +189,13 @@ public class App extends Application {
             sabores.add(s.get("nome").asText() + " [" + s.get("categoria").asText() + "]  "
                     + String.join(", ", ingredientes));
         }
-
-        return new Dados(tamanhos, sabores, situacaoDoCaixa());
-    }
-
-    // GET /caixa/atual devolve 404 quando não há caixa aberto: isso não é erro aqui
-    private String situacaoDoCaixa() {
-        try {
-            JsonNode caixa = api.get("/caixa/atual");
-            return "Caixa ABERTO (" + caixa.get("operador").asText() + ")";
-        } catch (ApiException e) {
-            if (e.getStatus() == 404) {
-                return "Caixa FECHADO";
-            }
-            throw e;
-        }
+        return new Dados(tamanhos, sabores);
     }
 
     private void mostrar(Dados dados) {
         listaTamanhos.getItems().setAll(dados.tamanhos());
         listaSabores.getItems().setAll(dados.sabores());
-        status.setText("API conectada  |  " + dados.caixa());
-    }
-
-    // Erros que passam por CompletableFuture vêm embrulhados em CompletionException
-    private String mensagem(Throwable erro) {
-        Throwable causa = (erro instanceof CompletionException && erro.getCause() != null)
-                ? erro.getCause() : erro;
-        return causa.getMessage();
+        avisoCatalogo.setText("");
     }
 
     public static void main(String[] args) {
