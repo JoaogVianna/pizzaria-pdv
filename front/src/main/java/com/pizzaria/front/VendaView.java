@@ -22,8 +22,6 @@ import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.StackPane;
-import javafx.scene.shape.Circle;
-import javafx.scene.paint.Color;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import java.text.Normalizer;
@@ -32,6 +30,7 @@ import java.util.Set;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.Circle;
 
 public class VendaView {
 
@@ -75,6 +74,7 @@ public class VendaView {
     private final Button botaoAdicionar = new Button("Adicionar ao carrinho");
 
     private final VBox carrinho = new VBox(10);
+    private final ScrollPane rolagemCarrinho = new ScrollPane(carrinho);
     private final List<ItemCarrinho> itensCarrinho = new ArrayList<>();
     private final Label contadorCarrinho = new Label("0 itens");
     private final Label totalLabel = new Label();
@@ -112,19 +112,31 @@ public class VendaView {
         comboTamanho.setMaxWidth(Double.MAX_VALUE);
         comboBorda.setMaxWidth(Double.MAX_VALUE);
         gradeOpcoes.setPrefWrapLength(560);
-        gradeOpcoes.setStyle("-fx-padding: 4;");
+        gradeOpcoes.getStyleClass().add("grade-cards");
         rolagemOpcoes.setFitToWidth(true);
-        rolagemOpcoes.setStyle("-fx-background: transparent; -fx-background-color: transparent;");
+        rolagemOpcoes.getStyleClass().add("rolagem-transparente");
+        rolagemCarrinho.setFitToWidth(true);
+        rolagemCarrinho.getStyleClass().add("rolagem-transparente");
         busca.setPromptText("Buscar sabor ou ingrediente");
         botaoAdicionar.setDisable(true);
-        precoLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
+        botaoAdicionar.getStyleClass().add("adicionar");
+        precoLabel.getStyleClass().add("preco-venda");
 
-        VBox form = new VBox(8,
+        Label rotuloTamanho = new Label("Tamanho");
+        Label rotuloBorda = new Label("Borda");
+        Label rotuloQuantidade = new Label("Quantidade");
+        rotuloTamanho.getStyleClass().add("rotulo");
+        rotuloBorda.getStyleClass().add("rotulo");
+        rotuloQuantidade.getStyleClass().add("rotulo");
+        radioPronta.getStyleClass().add("radio-opcao");
+        radioMontada.getStyleClass().add("radio-opcao");
+        VBox form = new VBox(12,
                 titulo("Montar pizza"),
-                new Label("Tamanho"), comboTamanho,
-                new Label("Borda"), comboBorda,
+                rotuloTamanho, comboTamanho,
+                rotuloBorda, comboBorda,
                 new HBox(16, radioPronta, radioMontada), busca, rolagemOpcoes,
-                new HBox(8, new Label("Quantidade"), quantidade), precoLabel, botaoAdicionar);
+                new HBox(8, rotuloQuantidade, quantidade), precoLabel, botaoAdicionar);
+        form.getStyleClass().add("painel-venda");
         VBox.setVgrow(rolagemOpcoes, Priority.ALWAYS);
         form.setPrefWidth(600);
 
@@ -132,16 +144,20 @@ public class VendaView {
         comboTipo.getSelectionModel().selectFirst();
         botaoFinalizar.setDisable(true);
         botaoFinalizar.getStyleClass().add("finalizar");
-        totalLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-padding: 12; -fx-background-color: white; -fx-background-radius: 8;");
+        totalLabel.getStyleClass().add("total-venda");
         mensagem.setWrapText(true);
         Label cabecalhoCarrinho = titulo("Carrinho");
         HBox faixaCarrinho = new HBox(12, cabecalhoCarrinho, contadorCarrinho);
-        faixaCarrinho.setStyle("-fx-background-color: #b71c1c; -fx-padding: 12; -fx-background-radius: 8;");
-        cabecalhoCarrinho.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: white;");
-        contadorCarrinho.setStyle("-fx-text-fill: white; -fx-font-weight: bold;");
-        VBox lado = new VBox(10, faixaCarrinho, carrinho, totalLabel,
-                new HBox(8, new Label("Tipo do pedido"), comboTipo), botaoFinalizar, mensagem);
-        VBox.setVgrow(carrinho, Priority.ALWAYS);
+        faixaCarrinho.getStyleClass().add("cabecalho-carrinho");
+        cabecalhoCarrinho.getStyleClass().add("titulo-carrinho");
+        contadorCarrinho.getStyleClass().add("contador-carrinho");
+        carrinho.getStyleClass().add("lista-carrinho");
+        Label rotuloTipo = new Label("Tipo do pedido");
+        rotuloTipo.getStyleClass().add("rotulo");
+        VBox lado = new VBox(16, faixaCarrinho, rolagemCarrinho, totalLabel,
+                new HBox(8, rotuloTipo, comboTipo), botaoFinalizar, mensagem);
+        lado.getStyleClass().add("painel-carrinho");
+        VBox.setVgrow(rolagemCarrinho, Priority.ALWAYS);
 
         HBox centro = new HBox(20, form, lado);
         HBox.setHgrow(lado, Priority.ALWAYS);
@@ -250,19 +266,28 @@ public class VendaView {
             cartao.setPrefWidth(245);
             cartao.setMinHeight(104);
             cartao.setPadding(new Insets(12));
-            cartao.setStyle(estiloCartao(selecionados.contains(opcao.id())));
-            Label nome = new Label(opcao.nome() + (selecionados.contains(opcao.id()) ? "  ✓" : ""));
-            nome.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+            cartao.getStyleClass().add("cartao-sabor");
+            boolean selecionado = selecionados.contains(opcao.id());
+            if (selecionado) cartao.getStyleClass().add("selecionado");
+            Label nome = new Label(opcao.nome());
+            nome.getStyleClass().add("nome-sabor");
             Label tag = new Label(categoria);
-            tag.setStyle("-fx-background-color: #fdecea; -fx-padding: 3 8; -fx-background-radius: 10; -fx-text-fill: #b71c1c;");
+            tag.getStyleClass().add("tag-categoria");
             Label ingredientesLabel = new Label(radioPronta.isSelected()
                     ? String.join(", ", detalhes) : "Ingrediente extra");
             ingredientesLabel.setWrapText(true);
-            Circle bolinha = new Circle(15, corInicial(opcao.nome()));
+            Circle bolinha = new Circle(16);
+            bolinha.getStyleClass().add("miniatura-fundo");
+            bolinha.getStyleClass().add("miniatura-cor-" + Math.floorMod(opcao.nome().hashCode(), 4));
             Label inicial = new Label(opcao.nome().substring(0, 1).toUpperCase(Locale.ROOT));
             StackPane icone = new StackPane(bolinha, inicial);
-            inicial.setStyle("-fx-text-fill: white; -fx-font-weight: bold;");
-            HBox linha = new HBox(9, icone, nome);
+            icone.getStyleClass().add("miniatura-sabor");
+            inicial.getStyleClass().add("miniatura-inicial");
+            Label check = new Label("✓");
+            check.getStyleClass().add("check-sabor");
+            check.setVisible(selecionado);
+            check.setManaged(selecionado);
+            HBox linha = new HBox(9, icone, nome, check);
             linha.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
             cartao.getChildren().addAll(linha, tag, ingredientesLabel);
             cartao.setOnMouseClicked(e -> {
@@ -275,36 +300,31 @@ public class VendaView {
     }
 
     private void adicionarCardCarrinho(ItemCarrinho item) {
-        Label descricao = new Label(item.toString());
+        Label miniatura = new Label("P");
+        miniatura.getStyleClass().add("miniatura-carrinho");
+        Label descricao = new Label(item.quantidade() + "×  " + item.descricao());
         descricao.setWrapText(true);
+        descricao.getStyleClass().add("descricao-carrinho");
+        Label preco = new Label(dinheiro(item.subtotal()));
+        preco.getStyleClass().add("preco-carrinho");
         Button remover = new Button("✕");
+        remover.getStyleClass().add("remover-carrinho");
         remover.setOnAction(e -> {
             itensCarrinho.remove(item);
             carrinho.getChildren().remove(remover.getParent());
             atualizarTotal();
         });
-        HBox card = new HBox(10, descricao, remover);
+        HBox card = new HBox(12, miniatura, descricao, preco, remover);
         card.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         HBox.setHgrow(descricao, Priority.ALWAYS);
         card.setPadding(new Insets(12));
-        card.setStyle("-fx-background-color: white; -fx-background-radius: 8; -fx-border-color: #e2dcd3; -fx-border-radius: 8;");
+        card.getStyleClass().add("card-item-carrinho");
         carrinho.getChildren().add(card);
-    }
-
-    private static String estiloCartao(boolean selecionado) {
-        return "-fx-background-color: white; -fx-background-radius: 10; -fx-border-radius: 10; -fx-border-width: "
-                + (selecionado ? "2" : "1") + "; -fx-border-color: "
-                + (selecionado ? "#c62828" : "#e2dcd3") + "; -fx-cursor: hand;";
     }
 
     private static String normalizar(String texto) {
         return Normalizer.normalize(texto == null ? "" : texto, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
-    }
-
-    private static Color corInicial(String nome) {
-        Color[] cores = {Color.DARKORANGE, Color.FORESTGREEN, Color.DODGERBLUE, Color.MEDIUMVIOLETRED};
-        return cores[Math.floorMod(nome.hashCode(), cores.length)];
     }
 
     // ---------- preço ----------
@@ -359,9 +379,8 @@ public class VendaView {
 
     private void mostrarPreco(String texto, boolean erro) {
         precoLabel.setText(texto);
-        precoLabel.setStyle(erro
-                ? "-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #b00020;"
-                : "-fx-font-size: 15px; -fx-font-weight: bold;");
+        precoLabel.getStyleClass().removeAll("mensagem-erro");
+        if (erro) precoLabel.getStyleClass().add("mensagem-erro");
     }
 
     // ---------- carrinho ----------
@@ -459,7 +478,7 @@ public class VendaView {
 
     private static Label titulo(String texto) {
         Label label = new Label(texto);
-        label.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+        label.getStyleClass().add("titulo-secao");
         return label;
     }
 

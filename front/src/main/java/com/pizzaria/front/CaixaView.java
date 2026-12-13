@@ -70,10 +70,15 @@ public class CaixaView {
         campoOperador.setPromptText("Nome do operador");
         campoOperador.setMaxWidth(260);
         campoValorInicial.setMaxWidth(160);
+        painelFechado.getStyleClass().add("card-caixa-acao");
+        Label rotuloOperador = new Label("Operador");
+        Label rotuloInicial = new Label("Valor inicial (fundo de troco)");
+        rotuloOperador.getStyleClass().add("rotulo");
+        rotuloInicial.getStyleClass().add("rotulo");
         painelFechado.getChildren().addAll(
                 titulo("Abrir caixa"),
-                new Label("Operador"), campoOperador,
-                new Label("Valor inicial (fundo de troco)"), campoValorInicial,
+                rotuloOperador, campoOperador,
+                rotuloInicial, campoValorInicial,
                 botaoAbrir);
 
         comboTipo.getItems().setAll("SANGRIA", "SUPRIMENTO");
@@ -82,27 +87,32 @@ public class CaixaView {
         campoMotivo.setPromptText("Motivo");
         campoContado.setPromptText("Dinheiro contado");
 
-        resumo.setStyle("-fx-font-size: 14px;");
-        VBox esquerda = new VBox(8,
+        resumo.getStyleClass().add("card-caixa-resumo");
+        movimentacoes.getStyleClass().add("card-caixa-movimentos");
+        VBox esquerda = new VBox(16,
                 titulo("Resumo do caixa"), resumo,
                 titulo("Movimentações"), movimentacoes);
+        esquerda.getStyleClass().add("card-caixa-coluna");
         VBox.setVgrow(movimentacoes, Priority.ALWAYS);
         HBox.setHgrow(esquerda, Priority.ALWAYS);
 
-        VBox direita = new VBox(8,
+        VBox cartaoMovimentacao = new VBox(12,
                 titulo("Sangria / suprimento"),
-                comboTipo, campoValorMov, campoMotivo, botaoMovimentar,
-                new Separator(),
-                titulo("Fechar o caixa"),
-                new Label("Quanto tem de dinheiro na gaveta?"),
-                campoContado, botaoFechar);
-        direita.setPrefWidth(300);
+                comboTipo, campoValorMov, campoMotivo, botaoMovimentar);
+        cartaoMovimentacao.getStyleClass().add("card-caixa-acao");
+        Label perguntaFechamento = new Label("Quanto tem de dinheiro na gaveta?");
+        perguntaFechamento.getStyleClass().add("subtitulo");
+        VBox cartaoFechamento = new VBox(12,
+                titulo("Fechar o caixa"), perguntaFechamento, campoContado, botaoFechar);
+        cartaoFechamento.getStyleClass().add("card-caixa-acao");
+        VBox direita = new VBox(16, cartaoMovimentacao, cartaoFechamento);
+        direita.setPrefWidth(320);
 
         painelAberto.getChildren().addAll(esquerda, direita);
         painelAberto.setVisible(false);
         painelAberto.setManaged(false);
 
-        situacao.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
+        situacao.getStyleClass().add("titulo-secao");
         mensagem.setWrapText(true);
 
         VBox centro = new VBox(12, painelFechado, painelAberto, mensagem);
@@ -244,6 +254,8 @@ public class CaixaView {
 
     private void mostrarFechado() {
         situacao.setText("Caixa FECHADO");
+        situacao.getStyleClass().removeAll("caixa-aberto", "caixa-fechado");
+        situacao.getStyleClass().add("caixa-fechado");
         campoContado.clear();
         painelAberto.setVisible(false);
         painelAberto.setManaged(false);
@@ -253,6 +265,8 @@ public class CaixaView {
 
     private void mostrarAberto(JsonNode c) {
         situacao.setText("Caixa ABERTO - " + c.get("operador").asText());
+        situacao.getStyleClass().removeAll("caixa-aberto", "caixa-fechado");
+        situacao.getStyleClass().add("caixa-aberto");
         painelFechado.setVisible(false);
         painelFechado.setManaged(false);
         painelAberto.setVisible(true);
@@ -282,12 +296,14 @@ public class CaixaView {
 
     private void info(String texto) {
         mensagem.setText(texto);
-        mensagem.setStyle("-fx-text-fill: #1b5e20; -fx-font-weight: bold;");
+        mensagem.getStyleClass().removeAll("mensagem-ok", "mensagem-erro");
+        mensagem.getStyleClass().add("mensagem-ok");
     }
 
     private void erro(String texto) {
         mensagem.setText(texto);
-        mensagem.setStyle("-fx-text-fill: #b00020; -fx-font-weight: bold;");
+        mensagem.getStyleClass().removeAll("mensagem-ok", "mensagem-erro");
+        mensagem.getStyleClass().add("mensagem-erro");
     }
 
     private static String data(JsonNode no) {
@@ -297,7 +313,7 @@ public class CaixaView {
 
     private static Label titulo(String texto) {
         Label label = new Label(texto);
-        label.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+        label.getStyleClass().add("titulo-secao");
         return label;
     }
 }

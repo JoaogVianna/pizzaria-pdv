@@ -19,12 +19,14 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.Separator;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 public class PedidosView {
@@ -93,28 +95,69 @@ public class PedidosView {
         campoValor.setPromptText("Valor a pagar");
         campoRecebido.setPromptText("Valor recebido (só dinheiro)");
 
+        lista.setCellFactory(visualizacao -> new ListCell<>() {
+            @Override
+            protected void updateItem(Linha linha, boolean vazio) {
+                super.updateItem(linha, vazio);
+                if (vazio || linha == null) {
+                    setText(null);
+                    setGraphic(null);
+                    return;
+                }
+
+                JsonNode pedido = linha.json();
+                String status = pedido.path("status").asText();
+                String tipo = pedido.path("tipo").asText();
+                String criado = pedido.path("criadoEm").asText().replace('T', ' ');
+                String hora = criado.length() >= 16 ? criado.substring(11, 16) : criado;
+                Label id = new Label("Pedido #" + linha.id());
+                id.getStyleClass().add("pedido-id");
+                Label total = new Label(dinheiro(pedido.path("total").decimalValue()));
+                total.getStyleClass().add("pedido-total");
+                Region espaco = new Region();
+                HBox.setHgrow(espaco, Priority.ALWAYS);
+                HBox topo = new HBox(8, id, espaco, total);
+
+                Label chipTipo = new Label(tipo);
+                chipTipo.getStyleClass().addAll("chip", "chip-tipo");
+                Label chipStatus = new Label(status.replace('_', ' '));
+                chipStatus.getStyleClass().addAll("chip", classeStatus(status));
+                Label horario = new Label(hora);
+                horario.getStyleClass().add("pedido-hora");
+                HBox rodape = new HBox(6, chipTipo, chipStatus, horario);
+                VBox conteudo = new VBox(7, topo, rodape);
+                conteudo.getStyleClass().add("pedido-cell");
+                setText(null);
+                setGraphic(conteudo);
+            }
+        });
+
         VBox esquerda = new VBox(8,
                 titulo("Pedidos"),
                 new HBox(8, filtroStatus, botaoAtualizar),
                 lista);
+        esquerda.getStyleClass().add("painel-pedidos");
         VBox.setVgrow(lista, Priority.ALWAYS);
         esquerda.setPrefWidth(440);
 
-        cabecalho.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+        cabecalho.getStyleClass().add("titulo-secao");
         detalhes.setWrapText(true);
+        detalhes.getStyleClass().add("detalhes-pedido");
         resumoPagamento.setWrapText(true);
+        resumoPagamento.getStyleClass().add("resumo-pagamento");
         mensagem.setWrapText(true);
 
-        VBox direita = new VBox(8,
-                cabecalho,
-                detalhes,
-                new HBox(8, comboNovoStatus, botaoStatus, botaoWhats, botaoPix),
-                new Separator(),
-                titulo("Pagamento"),
-                resumoPagamento,
-                comboForma, campoValor, campoRecebido,
-                botaoPagar,
-                mensagem);
+        VBox detalhesCard = new VBox(12, cabecalho, detalhes);
+        detalhesCard.getStyleClass().add("card-painel");
+        HBox acoesStatus = new HBox(8, comboNovoStatus, botaoStatus, botaoWhats, botaoPix);
+        acoesStatus.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        botaoPix.getStyleClass().add("botao-pix");
+        VBox pagamentoCard = new VBox(12,
+                titulo("Pagamento"), resumoPagamento,
+                new HBox(10, comboForma, campoValor), campoRecebido, botaoPagar);
+        pagamentoCard.getStyleClass().add("card-pagamento");
+        VBox direita = new VBox(16, detalhesCard, acoesStatus, pagamentoCard, mensagem);
+        direita.getStyleClass().add("painel-pedidos-direita");
         HBox.setHgrow(direita, Priority.ALWAYS);
 
         raiz.setPadding(new Insets(16));
@@ -409,17 +452,31 @@ public class PedidosView {
 
     private void info(String texto) {
         mensagem.setText(texto);
-        mensagem.setStyle("-fx-text-fill: #1b5e20; -fx-font-weight: bold;");
+        mensagem.getStyleClass().removeAll("mensagem-ok", "mensagem-erro");
+        mensagem.getStyleClass().add("mensagem-ok");
     }
 
     private void erro(String texto) {
         mensagem.setText(texto);
-        mensagem.setStyle("-fx-text-fill: #b00020; -fx-font-weight: bold;");
+        mensagem.getStyleClass().removeAll("mensagem-ok", "mensagem-erro");
+        mensagem.getStyleClass().add("mensagem-erro");
+    }
+
+    private static String classeStatus(String status) {
+        return switch (status) {
+            case "ABERTO" -> "status-aberto";
+            case "EM_PREPARO" -> "status-em-preparo";
+            case "PRONTO" -> "status-pronto";
+            case "SAIU_PARA_ENTREGA" -> "status-saiu-para-entrega";
+            case "ENTREGUE" -> "status-entregue";
+            case "CANCELADO" -> "status-cancelado";
+            default -> "chip-tipo";
+        };
     }
 
     private static Label titulo(String texto) {
         Label label = new Label(texto);
-        label.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+        label.getStyleClass().add("titulo-secao");
         return label;
     }
 }

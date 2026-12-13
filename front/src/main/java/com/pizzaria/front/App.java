@@ -22,6 +22,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.Circle;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 
@@ -30,7 +31,8 @@ public class App extends Application {
     private final ApiClient api = new ApiClient();
 
     // indicadores da faixa de cima
-    private final Label pillApi = new Label("● API: conectando...");
+    private final Label pillApi = new Label("API: conectando...");
+    private final Circle indicadorApi = new Circle(4);
     private final Label pillCaixa = new Label("Caixa: ...");
 
     // aba de catálogo
@@ -94,17 +96,20 @@ public class App extends Application {
         marca.getStyleClass().add("marca");
         Region divisor = new Region();
         divisor.getStyleClass().add("divisor-vertical");
-        pillApi.getStyleClass().addAll("pill", "pill-alerta");
+        pillApi.getStyleClass().add("pill-texto");
+        indicadorApi.getStyleClass().add("indicador-alerta");
         pillCaixa.getStyleClass().addAll("pill", "pill-alerta");
 
-        HBox cabecalho = new HBox(16, marca, divisor, pillApi, pillCaixa);
+        HBox api = new HBox(8, indicadorApi, pillApi);
+        api.getStyleClass().addAll("pill", "pill-alerta");
+        HBox cabecalho = new HBox(16, marca, divisor, api, pillCaixa);
         cabecalho.getStyleClass().add("cabecalho");
         return cabecalho;
     }
 
     private void atualizarStatus() {
         Util.executar(this::caixaAtual, caixa -> {
-            pillApi.setText("● API conectada");
+            pillApi.setText("API conectada");
             trocarEstilo(pillApi, "pill-ok");
             if (caixa == null) {
                 pillCaixa.setText("Caixa FECHADO");
@@ -114,7 +119,7 @@ public class App extends Application {
                 trocarEstilo(pillCaixa, "pill-ok");
             }
         }, texto -> {
-            pillApi.setText("● API desconectada");
+            pillApi.setText("API desconectada");
             trocarEstilo(pillApi, "pill-erro");
             pillCaixa.setText("Caixa: ?");
             trocarEstilo(pillCaixa, "pill-alerta");
@@ -135,7 +140,15 @@ public class App extends Application {
 
     private void trocarEstilo(Label label, String estilo) {
         label.getStyleClass().removeAll("pill-ok", "pill-alerta", "pill-erro");
-        label.getStyleClass().add(estilo);
+        if (label == pillApi) {
+            HBox pill = (HBox) label.getParent();
+            pill.getStyleClass().removeAll("pill-ok", "pill-alerta", "pill-erro");
+            pill.getStyleClass().add(estilo);
+            indicadorApi.getStyleClass().removeAll("indicador-ok", "indicador-alerta", "indicador-erro");
+            indicadorApi.getStyleClass().add(estilo.replace("pill-", "indicador-"));
+        } else {
+            label.getStyleClass().add(estilo);
+        }
     }
 
     // ---------- aba de catálogo ----------
@@ -144,13 +157,15 @@ public class App extends Application {
         Button atualizar = new Button("Atualizar");
         atualizar.setOnAction(e -> carregar());
 
-        VBox colunaTamanhos = new VBox(6, new Label("Tamanhos"), listaTamanhos);
-        VBox colunaSabores = new VBox(6, new Label("Sabores"), listaSabores);
+        VBox colunaTamanhos = new VBox(12, titulo("Tamanhos"), listaTamanhos);
+        VBox colunaSabores = new VBox(12, titulo("Sabores"), listaSabores);
+        colunaTamanhos.getStyleClass().add("card-painel");
+        colunaSabores.getStyleClass().add("card-painel");
         VBox.setVgrow(listaTamanhos, Priority.ALWAYS);
         VBox.setVgrow(listaSabores, Priority.ALWAYS);
         HBox.setHgrow(colunaTamanhos, Priority.ALWAYS);
         HBox.setHgrow(colunaSabores, Priority.ALWAYS);
-        HBox centro = new HBox(12, colunaTamanhos, colunaSabores);
+        HBox centro = new HBox(16, colunaTamanhos, colunaSabores);
 
         HBox rodape = new HBox(12, atualizar, avisoCatalogo);
         rodape.setPadding(new Insets(12, 0, 0, 0));
@@ -196,6 +211,12 @@ public class App extends Application {
         listaTamanhos.getItems().setAll(dados.tamanhos());
         listaSabores.getItems().setAll(dados.sabores());
         avisoCatalogo.setText("");
+    }
+
+    private static Label titulo(String texto) {
+        Label label = new Label(texto);
+        label.getStyleClass().add("titulo-secao");
+        return label;
     }
 
     public static void main(String[] args) {
