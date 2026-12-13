@@ -11,25 +11,31 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import javafx.application.Platform;
-import javafx.collections.ListChangeListener;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListView;
 import javafx.scene.control.RadioButton;
-import javafx.scene.control.SelectionMode;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.StackPane;
+import javafx.scene.shape.Circle;
+import javafx.scene.paint.Color;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
+import java.text.Normalizer;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 public class VendaView {
 
-    // Item de lista/combo: guarda o id (pra API) e o texto (pra tela)
+    // Guarda o id usado pela API e o texto mostrado na tela.
     private record Opcao(Long id, String nome, String texto) {
         @Override
         public String toString() {
@@ -60,20 +66,25 @@ public class VendaView {
     private final ComboBox<Opcao> comboBorda = new ComboBox<>();
     private final RadioButton radioPronta = new RadioButton("Sabores do cardápio");
     private final RadioButton radioMontada = new RadioButton("Montar com ingredientes");
-    private final ListView<Opcao> listaOpcoes = new ListView<>();
+    private final FlowPane gradeOpcoes = new FlowPane(12, 12);
+    private final ScrollPane rolagemOpcoes = new ScrollPane(gradeOpcoes);
+    private final TextField busca = new TextField();
+    private final Set<Long> selecionados = new LinkedHashSet<>();
     private final Spinner<Integer> quantidade = new Spinner<>(1, 20, 1);
     private final Label precoLabel = new Label();
     private final Button botaoAdicionar = new Button("Adicionar ao carrinho");
 
-    private final ListView<ItemCarrinho> carrinho = new ListView<>();
+    private final VBox carrinho = new VBox(10);
+    private final List<ItemCarrinho> itensCarrinho = new ArrayList<>();
+    private final Label contadorCarrinho = new Label("0 itens");
     private final Label totalLabel = new Label();
     private final ComboBox<String> comboTipo = new ComboBox<>();
-    private final Button botaoRemover = new Button("Remover item");
     private final Button botaoFinalizar = new Button("Finalizar pedido");
     private final Label mensagem = new Label();
 
     private final List<Opcao> sabores = new ArrayList<>();
     private final List<Opcao> ingredientes = new ArrayList<>();
+    private final Map<Long, List<String>> ingredientesPorSabor = new LinkedHashMap<>();
 
     // null = ainda não tem um preço válido para o que está selecionado
     private BigDecimal precoAtual;
@@ -100,7 +111,11 @@ public class VendaView {
 
         comboTamanho.setMaxWidth(Double.MAX_VALUE);
         comboBorda.setMaxWidth(Double.MAX_VALUE);
-        listaOpcoes.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+        gradeOpcoes.setPrefWrapLength(560);
+        gradeOpcoes.setStyle("-fx-padding: 4;");
+        rolagemOpcoes.setFitToWidth(true);
+        rolagemOpcoes.setStyle("-fx-background: transparent; -fx-background-color: transparent;");
+        busca.setPromptText("Buscar sabor ou ingrediente");
         botaoAdicionar.setDisable(true);
         precoLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
 
@@ -108,30 +123,24 @@ public class VendaView {
                 titulo("Montar pizza"),
                 new Label("Tamanho"), comboTamanho,
                 new Label("Borda"), comboBorda,
-                new HBox(16, radioPronta, radioMontada),
-                new Label("Segure Ctrl e clique para marcar mais de um (meio a meio)"),
-                listaOpcoes,
-                new HBox(8, new Label("Quantidade"), quantidade),
-                precoLabel,
-                botaoAdicionar);
-        VBox.setVgrow(listaOpcoes, Priority.ALWAYS);
-        form.setPrefWidth(440);
+                new HBox(16, radioPronta, radioMontada), busca, rolagemOpcoes,
+                new HBox(8, new Label("Quantidade"), quantidade), precoLabel, botaoAdicionar);
+        VBox.setVgrow(rolagemOpcoes, Priority.ALWAYS);
+        form.setPrefWidth(600);
 
         comboTipo.getItems().setAll("BALCAO", "MESA", "DELIVERY");
         comboTipo.getSelectionModel().selectFirst();
-        botaoRemover.setDisable(true);
         botaoFinalizar.setDisable(true);
-        totalLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
+        botaoFinalizar.getStyleClass().add("finalizar");
+        totalLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-padding: 12; -fx-background-color: white; -fx-background-radius: 8;");
         mensagem.setWrapText(true);
-
-        VBox lado = new VBox(8,
-                titulo("Carrinho"),
-                carrinho,
-                botaoRemover,
-                totalLabel,
-                new HBox(8, new Label("Tipo do pedido"), comboTipo),
-                botaoFinalizar,
-                mensagem);
+        Label cabecalhoCarrinho = titulo("Carrinho");
+        HBox faixaCarrinho = new HBox(12, cabecalhoCarrinho, contadorCarrinho);
+        faixaCarrinho.setStyle("-fx-background-color: #b71c1c; -fx-padding: 12; -fx-background-radius: 8;");
+        cabecalhoCarrinho.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: white;");
+        contadorCarrinho.setStyle("-fx-text-fill: white; -fx-font-weight: bold;");
+        VBox lado = new VBox(10, faixaCarrinho, carrinho, totalLabel,
+                new HBox(8, new Label("Tipo do pedido"), comboTipo), botaoFinalizar, mensagem);
         VBox.setVgrow(carrinho, Priority.ALWAYS);
 
         HBox centro = new HBox(20, form, lado);
@@ -145,19 +154,14 @@ public class VendaView {
         comboBorda.valueProperty().addListener((o, antes, depois) -> recalcular());
         radioPronta.getToggleGroup().selectedToggleProperty()
                 .addListener((o, antes, depois) -> trocarModo());
-        listaOpcoes.getSelectionModel().getSelectedItems()
-                .addListener((ListChangeListener<Opcao>) mudanca -> recalcular());
-        carrinho.getSelectionModel().selectedItemProperty()
-                .addListener((o, antes, depois) -> botaoRemover.setDisable(depois == null));
-
+        busca.textProperty().addListener((o, antes, depois) -> mostrarOpcoes());
         botaoAdicionar.setOnAction(e -> adicionar());
-        botaoRemover.setOnAction(e -> remover());
         botaoFinalizar.setOnAction(e -> finalizar());
     }
 
     private void trocarModo() {
-        listaOpcoes.getItems().setAll(radioPronta.isSelected() ? sabores : ingredientes);
-        listaOpcoes.getSelectionModel().clearSelection();
+        selecionados.clear();
+        mostrarOpcoes();
         recalcular();
     }
 
@@ -195,8 +199,11 @@ public class VendaView {
         List<Opcao> listaSabores = new ArrayList<>();
         for (JsonNode s : api.get("/sabores")) {
             String nome = s.get("nome").asText();
-            listaSabores.add(new Opcao(s.get("id").asLong(), nome,
-                    nome + "  [" + s.get("categoria").asText() + "]"));
+            Opcao opcao = new Opcao(s.get("id").asLong(), nome, s.get("categoria").asText());
+            listaSabores.add(opcao);
+            List<String> nomesIngredientes = new ArrayList<>();
+            s.path("ingredientes").forEach(i -> nomesIngredientes.add(i.asText()));
+            ingredientesPorSabor.put(opcao.id(), nomesIngredientes);
         }
 
         List<Opcao> listaIngredientes = new ArrayList<>();
@@ -223,15 +230,93 @@ public class VendaView {
         mensagem.setText("");
     }
 
+    private void mostrarOpcoes() {
+        gradeOpcoes.getChildren().clear();
+        List<Opcao> opcoes = radioPronta.isSelected() ? sabores : ingredientes;
+        String filtro = normalizar(busca.getText());
+        for (Opcao opcao : opcoes) {
+            List<String> detalhes;
+            String categoria;
+            if (radioPronta.isSelected()) {
+                detalhes = ingredientesPorSabor.getOrDefault(opcao.id(), List.of());
+                categoria = opcao.texto();
+            } else {
+                detalhes = List.of();
+                categoria = opcao.texto();
+            }
+            String textoBusca = normalizar(opcao.nome() + " " + categoria + " " + String.join(" ", detalhes));
+            if (!textoBusca.contains(filtro)) continue;
+            VBox cartao = new VBox(5);
+            cartao.setPrefWidth(245);
+            cartao.setMinHeight(104);
+            cartao.setPadding(new Insets(12));
+            cartao.setStyle(estiloCartao(selecionados.contains(opcao.id())));
+            Label nome = new Label(opcao.nome() + (selecionados.contains(opcao.id()) ? "  ✓" : ""));
+            nome.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+            Label tag = new Label(categoria);
+            tag.setStyle("-fx-background-color: #fdecea; -fx-padding: 3 8; -fx-background-radius: 10; -fx-text-fill: #b71c1c;");
+            Label ingredientesLabel = new Label(radioPronta.isSelected()
+                    ? String.join(", ", detalhes) : "Ingrediente extra");
+            ingredientesLabel.setWrapText(true);
+            Circle bolinha = new Circle(15, corInicial(opcao.nome()));
+            Label inicial = new Label(opcao.nome().substring(0, 1).toUpperCase(Locale.ROOT));
+            StackPane icone = new StackPane(bolinha, inicial);
+            inicial.setStyle("-fx-text-fill: white; -fx-font-weight: bold;");
+            HBox linha = new HBox(9, icone, nome);
+            linha.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            cartao.getChildren().addAll(linha, tag, ingredientesLabel);
+            cartao.setOnMouseClicked(e -> {
+                if (!selecionados.add(opcao.id())) selecionados.remove(opcao.id());
+                mostrarOpcoes();
+                recalcular();
+            });
+            gradeOpcoes.getChildren().add(cartao);
+        }
+    }
+
+    private void adicionarCardCarrinho(ItemCarrinho item) {
+        Label descricao = new Label(item.toString());
+        descricao.setWrapText(true);
+        Button remover = new Button("✕");
+        remover.setOnAction(e -> {
+            itensCarrinho.remove(item);
+            carrinho.getChildren().remove(remover.getParent());
+            atualizarTotal();
+        });
+        HBox card = new HBox(10, descricao, remover);
+        card.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        HBox.setHgrow(descricao, Priority.ALWAYS);
+        card.setPadding(new Insets(12));
+        card.setStyle("-fx-background-color: white; -fx-background-radius: 8; -fx-border-color: #e2dcd3; -fx-border-radius: 8;");
+        carrinho.getChildren().add(card);
+    }
+
+    private static String estiloCartao(boolean selecionado) {
+        return "-fx-background-color: white; -fx-background-radius: 10; -fx-border-radius: 10; -fx-border-width: "
+                + (selecionado ? "2" : "1") + "; -fx-border-color: "
+                + (selecionado ? "#c62828" : "#e2dcd3") + "; -fx-cursor: hand;";
+    }
+
+    private static String normalizar(String texto) {
+        return Normalizer.normalize(texto == null ? "" : texto, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
+    }
+
+    private static Color corInicial(String nome) {
+        Color[] cores = {Color.DARKORANGE, Color.FORESTGREEN, Color.DODGERBLUE, Color.MEDIUMVIOLETRED};
+        return cores[Math.floorMod(nome.hashCode(), cores.length)];
+    }
+
     // ---------- preço ----------
 
     private void recalcular() {
+        int versao = ++versaoCalculo;
         precoAtual = null;
         botaoAdicionar.setDisable(true);
 
         Opcao tamanho = comboTamanho.getValue();
         Opcao borda = comboBorda.getValue();
-        List<Long> ids = idsSelecionados();
+        List<Long> ids = new ArrayList<>(selecionados);
         boolean pronta = radioPronta.isSelected();
 
         if (tamanho == null || ids.isEmpty()) {
@@ -245,7 +330,6 @@ public class VendaView {
         corpo.put(pronta ? "saborIds" : "ingredienteIds", ids);
         String caminho = pronta ? "/pizzas/calcular" : "/pizzas/calcular-montagem";
 
-        int versao = ++versaoCalculo;
         mostrarPreco("Calculando...", false);
         CompletableFuture
                 .supplyAsync(() -> api.post(caminho, corpo).get("total").decimalValue())
@@ -269,9 +353,7 @@ public class VendaView {
 
     private List<Long> idsSelecionados() {
         List<Long> ids = new ArrayList<>();
-        for (Opcao o : listaOpcoes.getSelectionModel().getSelectedItems()) {
-            ids.add(o.id());
-        }
+        ids.addAll(selecionados);
         return ids;
     }
 
@@ -293,8 +375,9 @@ public class VendaView {
         Opcao borda = comboBorda.getValue();
 
         List<String> nomes = new ArrayList<>();
-        for (Opcao o : listaOpcoes.getSelectionModel().getSelectedItems()) {
-            nomes.add(o.nome());
+        List<Opcao> opcoes = radioPronta.isSelected() ? sabores : ingredientes;
+        for (Opcao o : opcoes) {
+            if (selecionados.contains(o.id())) nomes.add(o.nome());
         }
 
         String descricao = tamanho.nome() + " - "
@@ -303,43 +386,31 @@ public class VendaView {
             descricao += " - borda " + borda.nome();
         }
 
-        carrinho.getItems().add(new ItemCarrinho(
-                pronta ? "PRONTA" : "MONTADA",
-                tamanho.id(),
-                borda == null ? null : borda.id(),
-                idsSelecionados(),
-                quantidade.getValue(),
-                precoAtual,
-                descricao));
-
-        listaOpcoes.getSelectionModel().clearSelection();
+        ItemCarrinho item = new ItemCarrinho(
+                pronta ? "PRONTA" : "MONTADA", tamanho.id(), borda == null ? null : borda.id(),
+                idsSelecionados(), quantidade.getValue(), precoAtual, descricao);
+        itensCarrinho.add(item);
+        adicionarCardCarrinho(item);
+        selecionados.clear();
+        mostrarOpcoes();
         quantidade.getValueFactory().setValue(1);
         mensagem.setText("");
         atualizarTotal();
     }
 
-    private void remover() {
-        int indice = carrinho.getSelectionModel().getSelectedIndex();
-        if (indice >= 0) {
-            carrinho.getItems().remove(indice);
-            atualizarTotal();
-        }
-    }
-
     private void atualizarTotal() {
         BigDecimal total = BigDecimal.ZERO;
-        for (ItemCarrinho item : carrinho.getItems()) {
-            total = total.add(item.subtotal());
-        }
+        for (ItemCarrinho item : itensCarrinho) total = total.add(item.subtotal());
         totalLabel.setText("Total: " + dinheiro(total));
-        botaoFinalizar.setDisable(carrinho.getItems().isEmpty());
+        contadorCarrinho.setText(itensCarrinho.size() + (itensCarrinho.size() == 1 ? " item" : " itens"));
+        botaoFinalizar.setDisable(itensCarrinho.isEmpty());
     }
 
     // ---------- pedido ----------
 
     private void finalizar() {
         List<Map<String, Object>> itens = new ArrayList<>();
-        for (ItemCarrinho i : carrinho.getItems()) {
+        for (ItemCarrinho i : itensCarrinho) {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("modo", i.modo());
             item.put("tamanhoId", i.tamanhoId());
@@ -378,7 +449,8 @@ public class VendaView {
     private void pedidoCriado(JsonNode pedido) {
         long id = pedido.get("id").asLong();
         BigDecimal total = pedido.get("total").decimalValue();
-        carrinho.getItems().clear();
+        itensCarrinho.clear();
+        carrinho.getChildren().clear();
         atualizarTotal();
         mensagem.setText("Pedido #" + id + " criado - " + dinheiro(total));
     }

@@ -108,3 +108,13 @@
 .whats:hover {
     -fx-background-color: #25b866;
 }
+
+.finalizar {
+    -fx-background-color: #218838;
+    -fx-font-size: 15px;
+    -fx-padding: 10 18 10 18;
+}
+
+.finalizar:hover {
+    -fx-background-color: #28a745;
+}
