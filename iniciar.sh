@@ -4,6 +4,21 @@
 RAIZ="$(cd "$(dirname "$0")" && pwd)"
 cd "$RAIZ" || exit 1
 
+# Lê somente as variáveis Pix previstas; o arquivo .env é opcional.
+if [ -f "$RAIZ/.env" ]; then
+    while IFS='=' read -r nome valor || [ -n "$nome" ]; do
+        nome="${nome%%[[:space:]]*}"
+        case "$nome" in
+            PIX_CHAVE|PIX_NOME|PIX_CIDADE)
+                valor="${valor%$'\r'}"
+                valor="${valor#\"}"; valor="${valor%\"}"
+                valor="${valor#\'}"; valor="${valor%\'}"
+                export "$nome=$valor"
+                ;;
+        esac
+    done < "$RAIZ/.env"
+fi
+
 BACK_PID=""
 
 parar() {
